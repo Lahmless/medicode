@@ -1,154 +1,135 @@
 # MediCode
 
-병원 약품 품목 마스터 정합성 점검 시스템 · 한경닷컴 IT교육센터 2조 병원 팀프로젝트 (제출 2026-12-11)
+> 병원 약품 목록을 심평원 의약품 표준코드와 연결하고, 어긋난 품목을 찾아 처리·승인·기록하는 웹 시스템
 
-> 이 프로젝트의 병원은 **"일산병원 공개 자료를 모델로 한 가상 병원"**입니다. 공개 자료의 저작권은 병원에 있어 팀 내부 학습용으로만 쓰고, 원본 파일은 저장소에 올리지 않습니다.
+<p align="center">
+  <img src="https://img.shields.io/badge/Java_17-007396?style=flat-square&logo=openjdk&logoColor=white" alt="Java 17">
+  <img src="https://img.shields.io/badge/Spring_Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/MyBatis-000000?style=flat-square" alt="MyBatis">
+  <img src="https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white" alt="MariaDB">
+  <img src="https://img.shields.io/badge/Thymeleaf-005F0F?style=flat-square&logo=thymeleaf&logoColor=white" alt="Thymeleaf">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+</p>
 
-## 처음 오셨나요? 이 순서로 읽으세요
+> 이 저장소는 4인 팀 프로젝트 [hk-hospital-team2/medicode](https://github.com/hk-hospital-team2/medicode)를 포트폴리오용으로 포크한 버전입니다.<br>
+> 프로젝트의 병원은 국민건강보험 일산병원의 공개 자료를 모델로 한 가상 병원입니다.
 
-| 순서 | 문서 | 내용 | 걸리는 시간 |
-|---|---|---|---|
-| 1 | 이 README | 무엇을 만드는지, 폴더 구조, 누가 무엇을 맡는지 | 5분 |
-| 2 | [DEVELOPMENT.md](DEVELOPMENT.md) | 내 PC에서 실행하기, 비밀값, DB 계정, DB 구조 바꾸는 법, 시험 | 15분 + 첫 실행 |
-| 3 | [CONTRIBUTING.md](CONTRIBUTING.md) | 브랜치 → 커밋 → PR → 합치기 (Git이 처음이면 이 문서대로 따라 하기) | 10분 |
-| 4 | [AGENTS.md](AGENTS.md) | 팀 공통 규칙. **AI 도구(Claude Code, Codex, Cursor 등)도 이 파일을 읽고 따릅니다** | 5분 |
+- 진행 기간: 2026.11.23 – 2026.12.11
+- 참여 인원: 4명
 
-## 무엇을 만드나
+## 문제와 목적
 
-병원 약품 목록(입찰 내역서)과 정부 약 사전(심평원 의약품 표준코드)을 잇고, 어긋난 곳을 찾아 담당자가 처리하고 승인자가 승인하게 하는 웹 시스템입니다.
+병원 약제부는 원내 약품 목록의 보험코드를 심평원 표준코드와 계속 맞춰야 합니다. 표준코드는 판이 바뀔 때마다 일부 코드가 생기고 끝나며, 허가 취소·양도양수·공급중단처럼 병원 밖에서 생긴 변화도 원내 목록에 반영해야 합니다. 1,800여 품목을 사람이 하나씩 대조하면 누락이 생기고, 누가 왜 바꿨는지 기록이 남지 않습니다.
 
-```text
-① 표준코드 적재      심평원 CSV(약 31만 행)를 DB에 넣는다
-② 입찰 내역서 병합    일산병원 2026 정기입찰 엑셀 2개 → 원내 품목 1,803개
-③ 보험코드 자동 연결   병원 품목 ↔ 표준코드 (업체명이 다르면 '확인 필요')
-④ 점검               형식 오류·허가 취소·양도양수·중복 후보를 찾는다
-⑤ 처리·승인          담당자가 처리하거나 연결 변경을 제안 → 다른 사람이 승인 → 자동 재점검
-⑥ 대시보드           점검 결과와 처리 현황을 숫자로 본다
-+ 제조사 변경 확인, 식약처 공급중단·회수 수집
-```
+MediCode는 다음 흐름을 하나의 웹 시스템으로 연결했습니다.
 
-| 역할(화면 로그인) | 하는 일 | 시연 계정 |
-|---|---|---|
-| 담당자 STAFF | 점검 결과 처리, 연결 변경 제안 | `staff1` |
-| 승인자 APPROVER | 제안 승인·반려 (자기 제안은 승인 불가) | `approver1` |
-| 관리자 ADMIN | 데이터 적재, 감사 이력, 계정 관리 | `admin1` |
+1. 심평원 표준코드 CSV와 병원 입찰 내역서를 DB에 적재합니다.
+2. 원내 품목의 보험코드를 표준코드와 자동으로 연결합니다.
+3. 형식 오류, 허가 취소, 양도양수, 중복, 식약처 공급중단·회수 품목을 찾습니다.
+4. 담당자가 근거와 함께 처리하거나 연결 변경을 제안하고, 다른 사람이 승인합니다.
+5. 처리와 승인 내용을 감사 이력에 남기고 다시 점검합니다.
 
-시연 계정 비밀번호는 각자 `.env` 의 `DEMO_PASSWORD` 로 정합니다. 회원가입은 없습니다(병원 내부 시스템이라 관리자가 계정을 발급, MDC-001).
+## 시스템 구조
 
-## 기술 스택
+Spring Boot 서버가 화면과 API를 제공하고, MyBatis로 MariaDB에 직접 SQL을 실행합니다. 대량 적재는 Spring Batch로 처리하고, DB 구조는 Flyway 마이그레이션으로 관리합니다. 개발용 DB는 Docker Compose로 실행합니다.
 
-| 구분 | 사용 | 버전 |
-|---|---|---|
-| 언어 | Java (Eclipse Temurin) | 17 — Gradle이 자동으로 받음. PC의 다른 Java와 충돌하지 않음 |
-| 서버 | Spring Boot (Web MVC, Security, Batch JDBC, Validation) | 4.1.3 |
-| 화면 | Thymeleaf (서버에서 HTML을 만들어 보냄. React 같은 별도 프론트 없음) | Boot 관리 |
-| DB | MariaDB (Docker로 실행) | 11.8 |
-| DB 접근 | MyBatis (SQL을 직접 씀) | 4.1.0 |
-| DB 구조 관리 | Flyway (테이블 변경을 파일로 기록, 모두의 DB를 같게 맞춤) | Boot 관리 |
-| 파일 읽기 | Apache POI (xlsx) · Commons CSV (cp949 CSV) | 5.5.1 · 1.14.1 |
-| 빌드·시험 | Gradle Wrapper · JUnit 5 · Testcontainers · GitHub Actions | |
+<table align="center">
+  <thead>
+    <tr><th>구성 요소</th><th>역할</th><th>코드 위치</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>표준코드 적재·판 비교</td><td>심평원 CSV 적재, 판 사이 추가·종료 비교</td><td><a href="src/main/java/kr/medicode/stdcode/">stdcode/</a></td></tr>
+    <tr><td>병원 약 목록</td><td>입찰 내역서(xlsx·CSV) 업로드와 병합</td><td><a href="src/main/java/kr/medicode/item/">item/</a></td></tr>
+    <tr><td>보험코드 연결</td><td>원내 품목과 표준코드 자동 연결, 대체 후보 제시</td><td><a href="src/main/java/kr/medicode/link/">link/</a></td></tr>
+    <tr><td>점검</td><td>점검 규칙 실행과 정확도 측정</td><td><a href="src/main/java/kr/medicode/check/">check/</a></td></tr>
+    <tr><td>처리·승인</td><td>처리, 연결 변경 제안·승인, CSV 내보내기</td><td><a href="src/main/java/kr/medicode/review/">review/</a></td></tr>
+    <tr><td>외부 변경</td><td>식약처 공급중단·회수 수집, 제조사 변경 반영</td><td><a href="src/main/java/kr/medicode/external/">external/</a></td></tr>
+    <tr><td>감사 이력·계정</td><td>변경 기록, 로그인·역할·설정</td><td><a href="src/main/java/kr/medicode/audit/">audit/</a>, <a href="src/main/java/kr/medicode/user/">user/</a></td></tr>
+    <tr><td>업무 화면</td><td>로그인 후 진입하는 탭 14개 업무 화면(/app)</td><td><a href="src/main/java/kr/medicode/web/">web/</a>, <a href="src/main/resources/static/app/">static/app/</a></td></tr>
+  </tbody>
+</table>
 
-선정 근거는 슬랙 #기타 「개발환경 선정안 보완 v2」, 요구사항은 #산출물 「MediCode 요구사항 명세서」 v1.0.0 / v1.1.0 보완안을 봅니다.
+## 업무 화면
 
-## 빠르게 실행
+로그인하면 탭 14개로 구성된 업무 화면(`/app`)으로 들어갑니다. 아래는 병원 약 목록을 올리고, 점검 결과를 처리하고, 다른 사람이 연결 변경을 승인하는 흐름입니다. 캡처는 시험용 임시 DB에 시연용 데이터 20건만 넣어 찍었습니다.
 
-준비물: Docker Desktop(켜 둔 상태), Git. JDK는 설치하지 않아도 됩니다.
+<table align="center">
+  <thead>
+    <tr><th width="80">순서</th><th width="220">화면</th><th width="900">하는 일</th></tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="3" align="center"><img src="docs/images/app-dashboard.png" alt="점검현황 화면: 기본 현황, 판 갱신 현황, 오늘 할 일, 점검항목별 현황" width="100%"></td></tr>
+    <tr><td align="center">1</td><td>점검현황</td><td>원내코드 수와 연결률, 승인 대기, 미처리 검토 대상을 한눈에 보고, 오늘 할 일과 점검항목별 미처리·우선검토 건수를 확인합니다.</td></tr>
+    <tr><td colspan="3" align="center"><img src="docs/images/app-csv-upload.png" alt="입찰 공고 화면: 파일 올리기와 공고 목록" width="100%"></td></tr>
+    <tr><td align="center">2</td><td>입찰 공고 · 올리기</td><td>입찰 내역서(xlsx)나 병원 약 목록(csv)을 공고번호·게시일과 함께 올리고, 올린 행수와 오류 건수를 공고별로 확인한 뒤 해마다 병합합니다.</td></tr>
+    <tr><td colspan="3" align="center"><img src="docs/images/app-check-targets.png" alt="점검대상 화면: 점검 항목별 대상 목록과 처리 입력" width="100%"></td></tr>
+    <tr><td align="center">3</td><td>점검대상 · 처리</td><td>점검 항목별 대상을 처리 상태와 우선 검토로 거르고, 약품 정보를 보며 조치 결과를 근거 메모와 함께 저장하거나 연결 변경을 제안합니다.</td></tr>
+    <tr><td colspan="3" align="center"><img src="docs/images/app-approval.png" alt="승인함 화면: 연결 변경 제안 목록과 승인 전 확인" width="100%"></td></tr>
+    <tr><td align="center">4</td><td>승인함 · 승인 전</td><td>다른 사람이 낸 연결 변경 제안을 열어, 새 코드가 9자리인지, 현재 판에 있는지, 취소·양도양수로 끝난 코드가 아닌지 확인한 뒤 승인하거나 반려합니다.</td></tr>
+  </tbody>
+</table>
+
+## 핵심 기능과 확인 가능한 결과
+
+아래 수치는 팀 결과보고서(2026-12-09)에 기록된 값으로, 일산병원 2026 정기입찰 품목과 심평원 표준코드 2026-08-31판을 기준으로 합니다.
+
+### 공개 데이터 적재
+
+- 심평원 표준코드 309,889행, 병원 약 목록 1,859개(정기입찰 1,803 + 추가 56), 식약처 공지 2,315건을 적재합니다.
+- 보험코드는 문자열로 다뤄 앞자리 0을 보존하고, 저장 중 손상된 원본 파일은 적재 전에 거부합니다.
+
+### 보험코드 자동 연결
+
+- 제품코드, 대표코드, 포장코드 순서로 원내 품목과 표준코드를 연결합니다.
+- 자동 연결 결과가 팀이 미리 작성한 정답표 1,803개와 일치했습니다.
+
+### 점검과 2인 승인
+
+- 점검 규칙 10개로 실데이터 검토 대상 188건(우선 검토 68건)을 찾았습니다.
+- 연결 변경은 제안한 사람과 다른 사람만 승인할 수 있고, 서버와 DB 제약으로 본인 승인을 막습니다.
+- 감사 이력은 추가만 가능하며 수정·삭제는 DB에서 막습니다.
+
+### 검증
+
+<table align="center">
+  <thead>
+    <tr><th align="center">구분</th><th align="center">규모</th><th align="center">결과</th></tr>
+  </thead>
+  <tbody>
+    <tr><td align="center">자동 테스트 (JUnit 5 · Testcontainers)</td><td align="center">204개</td><td align="center">PR마다 GitHub Actions에서 실행</td></tr>
+    <tr><td align="center">실데이터 쿼리 테스트</td><td align="center">23개</td><td align="center">SQL 결과를 정답과 대조</td></tr>
+    <tr><td align="center">실데이터 통합테스트</td><td align="center">36개</td><td align="center">35개 통과, 1개 부분 통과(팀원 PC 환경)</td></tr>
+    <tr><td align="center">점검 정확도</td><td align="center">가상 품목 16개 · 규칙 8개</td><td align="center">오탐 0 · 놓침 0</td></tr>
+    <tr><td align="center">결함</td><td align="center">17건</td><td align="center">모두 수정</td></tr>
+  </tbody>
+</table>
+
+## 내가 담당한 역할 · 업무 화면
+
+- **업무 화면(/app)**: 점검현황, 약품마스터, 표준코드 검색, 보험코드 연결, 점검대상, 승인함, 입찰 공고, 연도별 비교, 바깥 변경, 판갱신 비교, 처리이력, 기준판 관리, 설정·계정, 점검 정확도의 탭 14개 화면을 만들고 기존 API에 연결했습니다. 로그인 후 `/app`으로 진입하도록 연결했습니다([`AppShellController`](src/main/java/kr/medicode/web/AppShellController.java), [`static/app/`](src/main/resources/static/app/)).
+- **병원 약 목록 CSV 올리기**: [`BidCsvReader`](src/main/java/kr/medicode/item/BidCsvReader.java)로 CSV를 엑셀과 같은 형태로 읽어 기존 병합·연결·점검 흐름을 재사용했습니다. 값은 문자열로 읽어 보험코드 앞자리 0을 지키고, UTF-8과 cp949 글자 코드를 자동으로 판별하며, 오류 행은 줄 번호와 원인을 남깁니다. 시험 8개([`BidCsvReaderTests`](src/test/java/kr/medicode/item/BidCsvReaderTests.java))로 정상·오류·cp949 CSV와 열 순서 변경, 빈 파일을 확인했습니다.
+- **요구사항·관리**: 요구사항 명세서 팀 공식본, 일일보고서, 식약처 공공데이터 API 호출 확인을 맡았습니다.
+
+## 실행·재현 방법
+
+준비물: Docker Desktop(실행 중), Git. JDK는 Gradle이 Java 17을 자동으로 받습니다.
 
 ```powershell
-git clone https://github.com/hk-hospital-team2/medicode.git
+git clone https://github.com/Lahmless/medicode.git
 cd medicode
-Copy-Item .env.example .env      # 메모장으로 열어 빈칸 채우기 (DEVELOPMENT.md 2절)
+Copy-Item .env.example .env      # 빈칸을 채웁니다 (DEVELOPMENT.md 2절)
 .\gradlew.bat bootRun            # Git Bash/macOS: ./gradlew bootRun
 ```
 
-- 앱 <http://localhost:8081> · DB `127.0.0.1:3309` (앱을 실행하면 Docker로 자동으로 뜹니다)
-- 시험: `.\gradlew.bat test` (Docker로 시험용 DB를 따로 띄워서 내 DB는 건드리지 않습니다)
-- 막히면 [DEVELOPMENT.md 8절 "자주 막히는 것"](DEVELOPMENT.md#8-자주-막히는-것)
+- 앱은 <http://localhost:8081>에서 열립니다. 실행하면 Docker로 개발용 MariaDB가 함께 뜹니다.
+- 테스트는 `.\gradlew.bat test`로 실행하며, Testcontainers가 시험용 DB를 따로 띄웁니다.
+- 원본 데이터는 저장소에 포함하지 않습니다. 받는 곳과 파일 이름은 [data/README.md](data/README.md)를 참고하세요.
+- 실행·DB·시험의 자세한 방법은 [DEVELOPMENT.md](DEVELOPMENT.md)에 있습니다.
 
-## 폴더 구조
+## 제한 사항과 출처
 
-```text
-medicode/
-├─ AGENTS.md / CLAUDE.md        팀 공통 규칙(사람·AI 공통)
-├─ DEVELOPMENT.md               실행·DB·시험 방법
-├─ CONTRIBUTING.md              브랜치·커밋·PR 방법
-├─ compose.yaml                 개발용 DB(MariaDB 11.8)
-├─ docker/mariadb/init/         DB가 처음 만들어질 때 계정을 나누는 스크립트
-├─ .env.example                 비밀값 이름 견본 (.env 는 각자 PC에만)
-├─ data/                        원본 데이터 자리 (저장소에 안 올라감, data/README.md 에 받는 법)
-├─ .github/                     PR·이슈 틀, 자동 빌드(workflows/ci.yml)
-└─ src/
-   ├─ main/java/kr/medicode/
-   │  ├─ common/                보안 설정·공통 설정          (D)
-   │  ├─ user/                  로그인·계정·시연 계정        (D, MDC-001·002)
-   │  ├─ audit/                 감사 이력                    (D, MDC-022)
-   │  └─ web/                   공통 화면·대시보드           (D, MDC-024)
-   │     (기능별 패키지는 AGENTS.md 2절 표대로 담당자가 만든다)
-   ├─ main/resources/
-   │  ├─ application.yml        설정 (비밀값은 ${이름} 으로 .env 에서 읽음)
-   │  ├─ db/migration/          테이블 구조 변경 파일(Flyway)
-   │  ├─ db/seed/               내 PC 전용 연습 데이터
-   │  ├─ mapper/                MyBatis SQL(XML)
-   │  ├─ templates/             화면(Thymeleaf). fragments/layout.html 이 공통 틀
-   │  └─ static/css/app.css     공통 스타일
-   └─ test/java/kr/medicode/    자동 시험 (@MedicodeTest 하나만 붙이면 시험용 DB가 뜸)
-```
-
-## 담당
-
-각자 맡은 기능을 **화면 + 규칙 + SQL + 시험까지 끝까지** 만듭니다("화면 담당/서버 담당"으로 나누지 않음). 이름은 팀이 정해 슬랙에 적습니다.
-
-| 담당 | 한마디로 | Must 요구사항 |
-|---|---|---|
-| **A** 데이터 들여오기 | 밖의 데이터를 넣는 사람 | MDC-003 표준코드 적재, 004 판 비교, 006 업로드, 007 병합, 021 제조사 변경, 027 식약처 수집 |
-| **B** 연결·점검 | 병원 약과 정부 약을 잇고 문제를 찾는 사람 | MDC-010 자동 연결, 013 형식 오류, 014 허가 취소, 015 양도양수, 016 중복 |
-| **C** 처리·승인 (+PM) | 찾은 문제를 처리·승인하는 흐름을 만드는 사람 | MDC-008 품목 조회, 012 제안·승인, 020 처리·재점검 |
-| **D** 공통·화면 | 바닥(로그인·권한·감사·공통 틀)을 까는 사람 | MDC-001 로그인, 002 권한, 005 검색, 022 감사, 024 대시보드, 030 화면 공통, 031 실행 환경 |
-| **전원** | | MDC-028 데이터 보호, 029 정합성(코드 앞자리 0 보존) |
-
-## 일정과 현재 상태
-
-| 기준선 | 날짜 | 내용 |
-|---|---|---|
-| BL-2 중간 | 12-04 | develop: 뼈대 + 데이터 흐름 한 번 |
-| BL-3 기능 동결 | 12-09 정오 | develop → main, 태그 `v1.0.0-rc` |
-| BL-4 제출 | 12-11 | main 태그 `v1.0.0` |
-
-12-06에 D가 A·B·C 몫까지 먼저 만들어 Must 흐름을 실제 데이터로 한 번 돌렸습니다(베이스라인). 무엇을·어떻게·어디까지 했는지는 [docs/베이스라인_진행정리.md](docs/베이스라인_진행정리.md)를 봅니다. 각 담당은 이 코드를 이어받아 다듬고 시험·발표를 맡습니다.
-
-- [x] 뼈대: 로그인·로그아웃, 역할 3개, 5번 실패 시 10분 잠금, 감사 이력, 공통 화면 틀
-- [x] 기반: 비밀값 `.env` 통합, DB 계정 분리(관리·앱), 감사 이력 수정·삭제 차단, Flyway 규칙, 자동 시험(Testcontainers) + GitHub Actions
-- [x] A: 표준코드 적재(MDC-003)·판 비교(004) → 입찰 내역서 업로드·병합(006·007) → 제조사 변경(021)
-- [ ] A: 식약처 수집(MDC-027)
-- [x] B: 자동 연결(MDC-010) → 점검 규칙(013~016)
-- [x] C: 품목 조회(MDC-008) → 처리·재점검(020) → 제안·승인(012)
-- [x] D: 표준코드 검색(MDC-005) → 대시보드(024) → 화면 공통(030)
-- [ ] 통합: 실제 데이터 통합·기능 동결(12-09), 통합테스트, 정확도 측정(MDC-025)
-
-## 데이터
-
-원본은 각자 `data/raw/` 에 받습니다. 이 폴더는 저장소에 올라가지 않습니다. 받는 곳과 파일 이름은 [data/README.md](data/README.md)를 봅니다.
-
-| 데이터 | 받는 곳 |
-|---|---|
-| 심평원 의약품 표준코드 CSV (2024-10-14, 2025-10-31, 2026-08-31판) | 공공데이터포털 15067462 (과거 판 목록 포함) |
-| 일산병원 2026 입찰 내역서, 제조사 변경·원외유지 엑셀 | 일산병원 입찰정보·원외처방 약품목록 게시판 |
-
-## 저장소에 올리면 안 되는 것
-
-- `.env` (DB 비밀번호·시연 비밀번호·API 키)
-- `data/raw/` 의 원본 CSV·엑셀, DB 덤프
-- 병원 자료에 나오는 직원 이름, 실제 환자 정보
-
-`.gitignore` 가 막고 있지만 커밋 전에 `git status` 로 한 번 더 봅니다. 실수로 올렸다면 [CONTRIBUTING.md 7절](CONTRIBUTING.md#7-이럴-땐-이렇게)대로 합니다.
-
-## AI 도구
-
-팀 규칙은 [AGENTS.md](AGENTS.md) 한 곳에 있고, 도구가 자동으로 읽습니다.
-
-| 도구 | 읽는 파일 |
-|---|---|
-| Codex, Cursor, GitHub Copilot, Antigravity 등 | `AGENTS.md` |
-| Claude Code | `CLAUDE.md` → `AGENTS.md` 를 불러옴 |
-
-규칙을 바꿀 때는 `AGENTS.md` 만 고칩니다(팀에 먼저 알림).
+- 공개 자료로 구성한 가상 병원이며 실제 병원 정보시스템(HIS)과 연동하지 않습니다. 처방 화면 안내는 범위에 포함하지 않았습니다.
+- 위 수치는 팀 결과보고서 기준이며, 원본 데이터가 저장소에 없어 데이터를 따로 받아야 재현할 수 있습니다.
+- 일산병원 입찰 공고·품목 내역서는 병원에 저작권이 있어 팀 학습용으로만 사용했고 원본 파일은 올리지 않았습니다.
+- 데이터 출처: 공공데이터포털 의약품 표준코드(15067462), [식약처 공급중단·회수 정보 API](https://www.data.go.kr/data/15057899/openapi.do), 국민건강보험 일산병원 입찰정보 게시판
+- 원본 팀 저장소: [hk-hospital-team2/medicode](https://github.com/hk-hospital-team2/medicode)
